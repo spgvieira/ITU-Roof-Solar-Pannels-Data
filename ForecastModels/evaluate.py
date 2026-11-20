@@ -34,11 +34,16 @@ def setup_results(cfg, cfg_file, model):
 
     cfg.run_dir = run_dir
 
-def store_results(cfg, test_set, predicted, model):
+def store_results(cfg, test_set, predicted, model=None):
     """
     """
     # Add evaluation metrics
     get_evaluation_metrics(cfg.run_dir, test_set[cfg.target_columns], predicted)
+
+    # Per-hour breakdown
+    hourly = hourly_metrics(test_set[cfg.target_columns], predicted)
+    hourly.to_csv(cfg.run_dir / "hourly_metrics.csv")
+    plot_hourly_metrics(cfg.run_dir, hourly)
 
     # Add plot of test set predictions
     plot_predictions(cfg.run_dir, test_set, predicted)
@@ -142,3 +147,51 @@ def compute_metrics(y_true, y_pred):
 def masked_metrics(y, pred, mask):
     """y, pred: (n_days, T); mask: (n_days, T) bool of hours to score."""
     return compute_metrics(y[mask], pred[mask])
+
+def hourly_metrics(real, predicted):
+    """
+    Metrics per hour of day.
+    real, predicted: time-indexed DataFrames/Series with one column (solar power).
+    """
+    df = pd.concat([pd.Series(real.squeeze(), name="real"),
+                    pd.Series(predicted.squeeze(), name="pred")], axis=1).dropna()
+
+    rows = []
+    for hour, g in df.groupby(df.index.hour):
+        err = g["pred"] - g["real"]
+        rows.append({
+            "hour": hour,
+            "n": len(g),
+            "MAE": mean_absolute_error(g["real"], g["pred"]),
+            "RMSE": np.sqrt(mean_squared_error(g["real"], g["pred"])),
+            "bias": err.mean(),                       # >0 = over-prediction
+            "mean_actual": g["real"].mean(),
+            "mean_predicted": g["pred"].mean(),
+        })
+    out = pd.DataFrame(rows).set_index("hour")
+    out["MAE_pct_of_mean"] = 100 * out["MAE"] / out["mean_actual"].replace(0, np.nan)
+    return out
+
+
+def plot_hourly_metrics(run_dir, hourly):
+    fig, ax = plt.subplots(figsize=(11, 5))
+    width = 0.4
+    ax.bar(hourly.index - width / 2, hourly["MAE"], width, label="MAE")
+    ax.bar(hourly.index + width / 2, hourly["RMSE"], width, label="RMSE")
+    ax.set_xlabel("Hour of day")
+    ax.set_ylabel("Error (kW)")
+    ax.set_xticks(hourly.index)
+
+    ax2 = ax.twinx()
+    ax2.plot(hourly.index, hourly["mean_actual"], color="green", marker="o",
+             linewidth=1.5, label="Mean actual")
+    ax2.set_ylabel("Mean actual power (kW)")
+    ax2.grid(False)
+
+    lines = ax.get_legend_handles_labels()
+    lines2 = ax2.get_legend_handles_labels()
+    ax.legend(lines[0] + lines2[0], lines[1] + lines2[1], loc="upper left")
+    ax.set_title("Error by hour of day")
+    fig.tight_layout()
+    fig.savefig(run_dir / "hourly_metrics.png", dpi=150)
+    plt.close(fig)

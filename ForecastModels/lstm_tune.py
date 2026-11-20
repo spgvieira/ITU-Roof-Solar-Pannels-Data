@@ -17,8 +17,8 @@ class LSTMHyperModel(kt.HyperModel):
         params = dict(
             units=hp.Int("units", 32, 256, step=32),
             dropout=hp.Float("dropout", 0.0, 0.5, step=0.1),
-            lr=hp.Float("lr", 1e-4, 1e-2, sampling="log"),
-            huber_delta=hp.Float("huber_delta", 0.5, 2.0, step=0.5),
+            learning_rate=hp.Float("lr", 1e-4, 1e-2, sampling="log"),
+            delta=hp.Float("huber_delta", 0.5, 2.0, step=0.5),
         )
         return get_model(self.cfg, self.scaler_history, params)
 

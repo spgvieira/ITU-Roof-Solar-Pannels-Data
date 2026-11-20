@@ -35,22 +35,22 @@ reanalysis_columns:
 
 lstm:
   units: 64
-  dropout: 0.2
+  dropout: 0.4
   learning_rate: 0.001
   epochs: 100
-  batch_size: 32
-  delta: 1.0
+  batch_size: 256
+  delta: 1.5
   patience: 10
   train_set: {start: 2025-07-01 00:00:00, end: 2026-04-15 23:00:00}
   val_set:   {start: 2026-04-16 00:00:00, end: 2026-07-15 23:00:00}
   test_set:  {start: 2026-07-16 00:00:00, end: 2026-08-31 23:00:00}
 
 rf:
-  n_estimators: 50
-  max_depth: null
-  max_features: 1.0
+  n_estimators: 100
+  max_depth: 20
+  max_features: sqrt
   min_samples_leaf: 2
-  max_samples: null
+  max_samples: 0.8
   random_state: 42
   train_set: {start: 2025-07-01 00:00:00, end: 2026-06-30 23:00:00}
   test_set:  {start: 2026-07-01 00:00:00, end: 2026-08-31 23:00:00}

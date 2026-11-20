@@ -1,4 +1,5 @@
 import argparse
+import json
 
 import numpy as np
 import pandas as pd
@@ -11,7 +12,6 @@ from rf import train_test_split, prep_input
 from pv_nwp import *
 
 PARAM_SPACE = {
-    "n_estimators": [30, 50, 100, 150, 200],
     "max_features": [0.05, 0.1, 0.2, 0.3, 0.5, 1.0],
     "min_samples_leaf": [1, 2, 3, 5, 10],
     "max_depth": [None, 10, 20],
@@ -27,13 +27,13 @@ def eval_mask(times, daytime_idx, weights):
     return m & (weights > 0)
 
 
-def tune_rf(X, y, mask, n_estimators, n_iter, n_splits, seed):
-    tscv = TimeSeriesSplit(n_splits=n_splits)
+def tune_rf(X, y, mask, n_estimators):
+    tscv = TimeSeriesSplit(n_splits=5)
     records = []
-    for i, params in enumerate(ParameterSampler(PARAM_SPACE, n_iter=n_iter, random_state=seed)):
+    for i, params in enumerate(ParameterSampler(PARAM_SPACE, n_iter=30, random_state=42)):
         folds = []
         for tr, va in tscv.split(X):
-            m = RandomForestRegressor(n_estimators=n_estimators, random_state=seed,
+            m = RandomForestRegressor(n_estimators=n_estimators, random_state=42,
                                       n_jobs=-1, **params)
             m.fit(X[tr], y[tr])
             tr_m = masked_metrics(y[tr], m.predict(X[tr]), mask[tr])
@@ -43,7 +43,7 @@ def tune_rf(X, y, mask, n_estimators, n_iter, n_splits, seed):
         df = pd.DataFrame(folds)
         rec = {"params": params, **df.mean().to_dict(), "val_MAE_std": df["val_MAE"].std()}
         records.append(rec)
-        print(f"[{i + 1}/{n_iter}] val_MAE={rec['val_MAE']:.4f} "
+        print(f"[{i + 1}/{30}] val_MAE={rec['val_MAE']:.4f} "
               f"(+/- {rec['val_MAE_std']:.4f})  {params}")
     return sorted(records, key=lambda r: r["val_MAE"])
 
@@ -62,13 +62,12 @@ def main():
     daytime_idx = remove_night_time(cfg, train_set).index
     mask = eval_mask(times, daytime_idx, weights)
 
-    # Search for best hyper parameter
-    records = tune_rf(X, Y, mask, args.n_estimators, args.n_iter, args.n_splits, args.seed)
+    # Search for best hyperparameters
+    records = tune_rf(X, Y, mask, cfg.rf.n_estimators)
 
-    # Save to csv
+    # Save results to csv
     table = pd.DataFrame([{**r, "params": str(r["params"])} for r in records])
     table.to_csv("rf_tuning_results.csv", index=False)
-    print(table.head(10).to_string(index=False))
 
 
 if __name__ == "__main__":

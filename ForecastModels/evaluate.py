@@ -1,8 +1,6 @@
-import numpy as np
-from time import gmtime, strftime
-import shutil
-from pathlib import Path
 import pandas as pd
+import numpy as np
+import logging
 
 import plotly.graph_objects as go
 import matplotlib.pyplot as plt
@@ -12,53 +10,67 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.metrics import mean_squared_error
 from sklearn.metrics import r2_score
 
-plt.style.use('fivethirtyeight')
+from utils import remove_night_time, filter_time, save_dataset
 
-RESULTS_DIR = Path("Results")
+logger = logging.getLogger(__name__)
 
-def setup_results(cfg, cfg_file, model):
-    """
-    Create results dir for model run
-    Copy config file used into it
-    """
-    # Create directory
-    if not hasattr(cfg, "run_dir") :
-        run_dir = RESULTS_DIR.joinpath(model + "_run_" + strftime("%Y-%m-%d %H:%M", gmtime()))
-        cfg.run_dir = run_dir
-    else:
-        run_dir = RESULTS_DIR.joinpath(cfg.run_dir)
-    run_dir.mkdir(parents=True, exist_ok=True)
-
-    # Add config file
-    shutil.copy(cfg_file, run_dir / "config.yaml")
-
-    cfg.run_dir = run_dir
-
-def store_results(cfg, test_set, predicted, model=None):
+def test_predictions(cfg, test_set, predicted, test_times, model):
     """
     """
-    # Add evaluation metrics
-    get_evaluation_metrics(cfg.run_dir, test_set[cfg.target_columns], predicted)
+    # Remove not full periods (since this were not predicted)
+    df = pd.DataFrame()
+    for interval in test_times:
+        start, end = interval
+        add = filter_time(test_set, start, end)
+        df = pd.concat([df, add])
 
-    # Per-hour breakdown
-    hourly = hourly_metrics(test_set[cfg.target_columns], predicted)
-    hourly.to_csv(cfg.run_dir / "hourly_metrics.csv")
-    plot_hourly_metrics(cfg.run_dir, hourly)
+    df['predicted'] = predicted
 
-    # Add plot of test set predictions
-    plot_predictions(cfg.run_dir, test_set, predicted)
+    print(df['predicted'].apply(lambda x: np.shape(x)).value_counts())
 
-    # Add plot of the tree
-    if model != None:
-        plot_rf_tree(cfg, model)
+    # Night time does not account for testing
+    logger.info("REMOVE NIGHT TIME FOR TESTING")
+    df = remove_night_time(cfg, df)
+
+    # Change back unit
+    # if cfg.solar_power_unit == "kW":
+    #     df['solar_power'] = df['solar_power'] * 10**3
+    #     df['predicted'] = df['predicted'] * 10**3
+    #     logger.info("Changed Solar Power Unit back to kW")
+    
+    # Report evaluation metric
+    get_evaluation_metrics(cfg.results_dir, df['solar_power'], df['predicted'])
+
+    # Plot actual vs predicted
+    plot_predictions(cfg.results_dir, df)
+
+    hourly = hourly_metrics(df['solar_power'], df['predicted'])
+    hourly.to_csv(cfg.results_dir / "hourly_metrics.csv")
+    plot_hourly_metrics(cfg.results_dir, hourly)
 
 
-def plot_predictions(run_dir, real_values, predicted_values):
+def get_evaluation_metrics(run_dir, real_values, predicted_values):
+    """
+    Calculate and record evaluation metrics
+    """
+    f = open(run_dir / "evaluation_metrics.txt", "w")  
+
+    mae = mean_absolute_error(real_values, predicted_values)
+    f.write("Mean absolute error : " + str(mae) + "\n")
+
+    rmse = np.sqrt(mean_squared_error(real_values, predicted_values))
+    f.write("Root Mean Square Error (RMSE): " + str(rmse) + "\n")
+
+    r2score = r2_score(real_values, predicted_values)
+    f.write("R²: " + str(r2score))
+
+    f.close()
+
+
+def plot_predictions(run_dir, df):
     """
     Plots predicted vs actual values
     """
-    df = real_values.copy()
-    df['predicted'] = predicted_values
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
@@ -83,75 +95,9 @@ def plot_predictions(run_dir, real_values, predicted_values):
     fig.write_html(run_dir / "predictions.html")
 
 
-def get_evaluation_metrics(run_dir, real_values, predicted_values):
-    """
-    Calculate and record evaluation metrics
-    """
-    f = open(run_dir / "evaluation_metrics.txt", "w")  
-
-    mae = mean_absolute_error(real_values, predicted_values)
-    f.write("Mean absolute error : " + str(mae) + "\n")
-
-    rmse = np.sqrt(mean_squared_error(real_values, predicted_values))
-    f.write("Root Mean Square Error (RMSE): " + str(rmse) + "\n")
-
-    r2score = r2_score(real_values, predicted_values)
-    f.write("R²: " + str(r2score))
-
-    f.close()
-
-
-def plot_rf_tree(cfg, model, tree_idx=0, max_depth=3):
-    """
-    Plot one tree of the RF, truncated to max_depth levels
-    """
-    hist = [f"{col}_t-{cfg.history_period - t}h" for t in range(cfg.history_period) for col in cfg.target_columns]
-    fut = [f"{col}_t+{t}h" for t in range(cfg.forecast_period) for col in cfg.forecast_columns]
-    names = hist + fut
-
-    fig, ax = plt.subplots(figsize=(20, 10), dpi=150)
-    plot_tree(model.estimators_[tree_idx],
-              feature_names=names,
-              max_depth=max_depth,
-              filled=True,
-              rounded=True,
-              fontsize=8,
-              ax=ax)
-    fig.savefig(cfg.run_dir / "rf_tree.png", bbox_inches="tight")
-    plt.close(fig)
-
-
-def report_training(cfg, history):
-    df = pd.DataFrame(history.history)
-    best = df["val_loss"].idxmin()
-
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    df[["loss", "val_loss"]].plot(ax=axes[0], title="Loss (Huber, scaled)", linewidth=1.0, fontsize=10)
-    df[["mae_orig", "val_mae_orig"]].plot(ax=axes[1], title="MAE (original units)", linewidth=1.0, fontsize=10)
-    for ax in axes:
-        ax.set_xlabel("epoch")
-        ax.axvline(best, ls="--", c="gray")
-        ax.title.set_size(15)
-        ax.legend(fontsize=10)
-    fig.tight_layout()
-    fig.savefig(cfg.run_dir / "training_curves.png", dpi=150)
-
-
-def compute_metrics(y_true, y_pred):
-    return {
-        "MAE": mean_absolute_error(y_true, y_pred),
-        "RMSE": np.sqrt(mean_squared_error(y_true, y_pred)),
-        "R2": r2_score(y_true, y_pred),
-    }
-
-def masked_metrics(y, pred, mask):
-    """y, pred: (n_days, T); mask: (n_days, T) bool of hours to score."""
-    return compute_metrics(y[mask], pred[mask])
-
 def hourly_metrics(real, predicted):
     """
-    Metrics per hour of day.
-    real, predicted: time-indexed DataFrames/Series with one column (solar power).
+    Metrics per hour of day
     """
     df = pd.concat([pd.Series(real.squeeze(), name="real"),
                     pd.Series(predicted.squeeze(), name="pred")], axis=1).dropna()
@@ -164,7 +110,7 @@ def hourly_metrics(real, predicted):
             "n": len(g),
             "MAE": mean_absolute_error(g["real"], g["pred"]),
             "RMSE": np.sqrt(mean_squared_error(g["real"], g["pred"])),
-            "bias": err.mean(),                       # >0 = over-prediction
+            "bias": err.mean(),
             "mean_actual": g["real"].mean(),
             "mean_predicted": g["pred"].mean(),
         })

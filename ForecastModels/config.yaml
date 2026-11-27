@@ -1,0 +1,76 @@
+# DATASETS (CSV FORMAT)
+pv_csv: ../Datasets/PV/PV_DTU.csv
+nwp_csv: ../Datasets/NWP/ECMWF_forecast_DTU.csv
+reanalysis_csv:  ../Datasets/Reanalysis/ECMWF_reanalysis_DTU.csv
+# DATASETS (ZARR FORMAT)
+pv_zarr: Datasets/PV/PV_DTU.zarr
+nwp_zarr: Datasets/NWP/ECMWF_forecast_DTU.zarr
+reanalysis_zarr:  Datasets/Reanalysis/ECMWF_reanalysis_DTU.zarr
+# LOGGING
+logs: True
+# ANALYSIS TIME
+analysis_time: {start: 2025-07-01 00:00:00, end: 2026-08-31 23:00:00}
+# PANEL
+latitude_panel: 55.69
+longitude_panel: 12.10
+solar_power_unit: kW
+capacity_MW: 0.0075 
+# GRID
+latitude_grid: [55.67, 55.68, 55.69, 55.70, 55.71] 
+longitude_grid: [12.08, 12.09, 12.10, 12.11, 12.12] 
+# FORECAST INPUT
+weather_model: ecmwf_ifs 
+forecast_interval: 1h
+forecast_horizon: 24
+weather_variables:
+  - temperature_2m
+  - shortwave_radiation
+  - direct_radiation
+  - cloud_cover_low
+  - cloud_cover_mid
+  - cloud_cover_high
+  - cloud_cover
+# MEASURED INPUT
+history_period: 24
+historical_variables:
+  - solar_power
+power_metric: solar_power
+
+lstm:
+  train_set: {start: 2025-07-01 00:00:00, end: 2026-04-16 00:00:00}
+  val_set:   {start: 2026-04-16 00:00:00, end: 2026-07-16 00:00:00}
+  test_set:  {start: 2026-07-16 00:00:00, end: 2026-09-01 00:00:00}
+  forecast_hyperparameters:
+    units: 64
+    dropout: 0.4
+    learning_rate: 0.001
+    epochs: 100
+    batch_size: 256
+    delta: 1.5
+    patience: 10
+  reanalysis_hyperparameters:
+    units: 64
+    dropout: 0.4
+    learning_rate: 0.001
+    epochs: 100
+    batch_size: 256
+    delta: 1.5
+    patience: 10
+
+rf:
+  train_set: {start: 2025-07-01 00:00:00, end: 2026-07-01 00:00:00}
+  test_set:  {start: 2026-07-01 00:00:00, end: 2026-09-01 00:00:00}
+  forecast_hyperparameters:
+    n_estimators: 100
+    max_depth: 20
+    max_features: sqrt
+    min_samples_leaf: 2
+    max_samples: 0.8
+    random_state: 42
+  reanalysis_hyperparameters:
+    n_estimators: 100
+    max_depth: 20
+    max_features: sqrt
+    min_samples_leaf: 2
+    max_samples: 0.8
+    random_state: 42

@@ -1,0 +1,22 @@
+normalisation_constants:
+    temperature_2m:
+        mean: 10.517675399780273
+        std: 7.729341983795166
+    shortwave_radiation:
+        mean: 144.56600952148438
+        std: 213.73744201660156
+    direct_radiation:
+        mean: 90.6722183227539
+        std: 165.29672241210938
+    cloud_cover_low:
+        mean: 32.952518463134766
+        std: 40.3316650390625
+    cloud_cover_mid:
+        mean: 28.6019287109375
+        std: 38.43620681762695
+    cloud_cover_high:
+        mean: 39.450931549072266
+        std: 43.68864440917969
+    cloud_cover:
+        mean: 61.694801330566406
+        std: 41.20950698852539

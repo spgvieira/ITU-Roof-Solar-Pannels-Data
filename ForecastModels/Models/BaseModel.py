@@ -4,7 +4,8 @@ import pandas as pd
 import numpy as np
 import logging
 
-from utils import filter_time, get_available_data
+from pre_process import train_test_split, train_val_test_split
+from utils import get_available_data
 from evaluate import test_predictions
 
 logger = logging.getLogger(__name__)
@@ -37,18 +38,9 @@ class BaseModel(ABC):
         Split data into Train/Test or Train/Val/Test
         """
         if self.requires_validation:
-            train_set = filter_time(X, cfg.lstm.train_set.start, cfg.lstm.train_set.end)
-            val_set = filter_time(X, cfg.lstm.val_set.start, cfg.lstm.val_set.end)
-            test_set = filter_time(y, cfg.lstm.test_set.start, cfg.lstm.test_set.end)
-            logger.info("Split Data: Train/Validation/Test") 
-
-            return train_set, val_set, test_set
+            return train_val_test_split(cfg, X, y)
         else:
-            train_set = filter_time(X, cfg.rf.train_set.start, cfg.rf.train_set.end)
-            test_set = filter_time(y, cfg.rf.test_set.start, cfg.rf.test_set.end)
-            logger.info("Split Data: Train/Test")
-
-            return train_set, test_set
+            return train_test_split(cfg, X, y)
 
 
     def scale_data(self, cfg, df):
@@ -74,41 +66,13 @@ class BaseModel(ABC):
     @abstractmethod
     def prep_input(self, cfg, df):
         """
-        Prepare Input
+        Transform input/output to model specific format
         """
 
-
-    @abstractmethod
-    def get_model(self, cfg, params):
+    def prepare(self, cfg, X, y):
         """
-        Specify model
+        Split, scale, get available data, transform input to model specific format
         """
-
-
-    @abstractmethod
-    def train(self,  cfg, params):
-        """
-        Train model
-        """
-
-    def predict(self, X_test):
-        """
-        Make predictions
-        Flatten predictions (one per timestamp rather than an array of forecast_period size)
-        """
-        predicted = self.model.predict(X_test)
-        if self.scaler_history != None:
-            predicted = self.scaler_history.inverse_transform(predicted.reshape(-1, 1))
-        predicted = np.clip(predicted, 0, None)
-
-        logger.info("Generated Predictions")
-        self.predicted =  predicted.ravel()
-
-
-    def run(self, cfg, X, y, params, name):
-        cfg.results_dir = cfg.run_dir.joinpath(name)
-        cfg.results_dir.mkdir(parents=True, exist_ok=True)
-
         # SPLIT DATA
         splits = self.split_data(cfg, X, y)
         if self.requires_validation:
@@ -147,12 +111,49 @@ class BaseModel(ABC):
         if self.requires_validation:
             X_val_history, X_val_forecast, y_val, _ = get_available_data(cfg, X_val_history, X_val_forecast, y_val)
 
-        # Prep Input
+        # TRANSFORM INPUT/OUTPUT TO MODEL SPECIFIC EXPECTED FORMAT
         self.X_train, self.y_train = self.prep_input(cfg, X_train_history, X_train_forecast, y_train)
         self.X_test, self.y_test = self.prep_input(cfg, X_test_history, X_test_forecast, y_test)
         if self.requires_validation:
             self.X_val, self.y_val = self.prep_input(cfg, X_val_history, X_val_forecast, y_val)
 
+        return train_set, test_set, test_times
+
+
+    @abstractmethod
+    def get_model(self, cfg, params):
+        """
+        Specify model
+        """
+
+
+    @abstractmethod
+    def train(self,  cfg, params):
+        """
+        Train model
+        """
+
+    def predict(self, X_test):
+        """
+        Make predictions
+        Flatten predictions (one per timestamp rather than an array of forecast_period size)
+        """
+        predicted = self.model.predict(X_test)
+        if self.scaler_history is not None:
+            predicted = self.scaler_history.inverse_transform(predicted.reshape(-1, 1))
+        predicted = np.clip(predicted, 0, None)
+
+        logger.info("Generated Predictions")
+        self.predicted =  predicted.ravel()
+
+
+    def run(self, cfg, X, y, params, name):
+        cfg.results_dir = cfg.run_dir.joinpath(name)
+        cfg.results_dir.mkdir(parents=True, exist_ok=True)
+
+        # SPLIT/SCALE/GET AVAILABLE DATA/TRANSFORM TO MODEL SPECIFIC FORMAT
+        train_set, test_set, test_times = self.prepare(cfg, X, y)
+        
         # BUILD MODEL
         self.get_model(cfg, params)
 
@@ -163,6 +164,6 @@ class BaseModel(ABC):
         self.predict(self.X_test)
 
         # TEST
-        test_predictions(cfg, test_set, self.predicted, test_times, name)
+        test_predictions(cfg, test_set, self.predicted, test_times)
         
         return self

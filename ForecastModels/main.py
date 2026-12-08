@@ -1,10 +1,12 @@
 import logging
 import argparse
-from set_up import setup_experiment
 
+from set_up import setup_experiment
 from pre_process import load_datasets, pre_process_solar, pre_process_weather, merge_datasets
 from Models.LSTM import LSTM
 from Models.RF import RF
+from pv_net import pv_to_zarr, weather_to_zarr
+from open_meteo import collect_data
 
 # Parse arguments
 parser = argparse.ArgumentParser()
@@ -26,6 +28,11 @@ logger.info("=== NWP DATASET PRE-PROCESS ===")
 nwp = pre_process_weather(cfg,nwp)
 logger.info("=== REANALYSIS DATASET PRE-PROCESS ===")
 reanalysis = pre_process_weather(cfg, reanalysis)
+
+# Create ZARRs for PVNET
+# pv_to_zarr(cfg,pv)
+# weather_to_zarr(cfg, nwp, cfg.nwp_zarr)
+# weather_to_zarr(cfg, reanalysis, cfg.reanalysis_zarr)
 
 # Merge Data
 logger.info("=== MERGE NWP/PV ===")

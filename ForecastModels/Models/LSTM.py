@@ -44,7 +44,7 @@ class LSTM(BaseModel):
 
         callback = [
             tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=params['patience'], restore_best_weights=True),
-            tf.keras.callbacks.CSVLogger(cfg.run_dir / "training_log.csv"),
+            tf.keras.callbacks.CSVLogger(cfg.results_dir / "training_log.csv"),
         ]
 
         curve = self.model.fit(

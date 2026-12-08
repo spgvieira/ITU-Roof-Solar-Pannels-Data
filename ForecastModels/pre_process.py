@@ -1,9 +1,8 @@
 import pandas as pd
 import datetime as dt
-from pvlib import solarposition
 import logging
 
-from utils import filter_time
+from utils import filter_time, get_night_time
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +30,10 @@ def pre_process_solar(cfg, df):
     df = df.drop_duplicates(subset=['time'])
     logger.info("Duplicate Times Dropped: %d", df_before - len(df))
 
-    # Enforce 0 for nightime values
-    solpos = solarposition.get_solarposition(pd.DatetimeIndex(df['time']), cfg.latitude_panel, cfg.longitude_panel)
-    is_night = (solpos['apparent_elevation'] <= 0).to_numpy()
+    # Enforce 0 for night time values
+    is_night = get_night_time(cfg, df)
     df.loc[is_night, 'solar_power'] = 0
-    logger.info("Night Time Hours: %d", len(is_night))
+    logger.info("Night Time Hours: %d", is_night.sum())
     logger.info("Night time values forced to 0")
 
     # Drop hours where there is no solar power measurement
@@ -44,9 +42,9 @@ def pre_process_solar(cfg, df):
     logger.info("Empty Rows Dropped: %d", df_before - len(df))
 
     # Enforce MW unit
-    # if cfg.solar_power_unit == "kW":
-    #     df['solar_power'] = df['solar_power'] * 1e-3
-    #     logger.info("Changed Solar Power Unit from kW to MW")
+    if cfg.solar_power_unit == "kW":
+        df['solar_power'] = df['solar_power'] * 1e-3
+        logger.info("Changed Solar Power Unit from kW to MW")
 
     # (Outliers) If below zero enforce zero
     logger.info("(Outliers) Rows Below Zero: %d", len(df[df['solar_power'] < 0].index))
@@ -54,7 +52,7 @@ def pre_process_solar(cfg, df):
 
     # (Outliers) If above capacity remove
     logger.info("(Outliers) Rows Above Panel Capacity: %d", len(df[df['solar_power'] > cfg.capacity_MW].index))
-    df.drop(df[df['solar_power'] > cfg.capacity_MW].index)
+    df = df.drop(df[df['solar_power'] > cfg.capacity_MW].index)
 
     logger.info("Dataset has %d rows after processing", len(df))
     return df
@@ -96,6 +94,8 @@ def pre_process_weather(cfg, df):
     logger.info("Rows dropped due to incomplete coordinate pairs: %d", df_before - len(df))
 
     logger.info("Dataset has %d rows after processing", len(df))
+    logger.info("Dataset has %d hours", len(df)/len(cfg.grid))
+
     return df
 
 
@@ -108,6 +108,9 @@ def train_val_test_split(cfg, dataset, test_dataset):
     test_set = filter_time(test_dataset, cfg.lstm.test_set.start, cfg.lstm.test_set.end)
 
     logger.info("Split Data: Train/Validation/Test")
+    logger.info("(TRAIN SET) Pct. Night Time: %d", get_night_time(cfg, train_set).sum() / len(train_set) * 100)
+    logger.info("(VAL SET) Pct. Night Time: %d", get_night_time(cfg, val_set).sum() / len(val_set) * 100)
+    logger.info("(TEST SET) Pct. Night Time: %d", get_night_time(cfg, test_set).sum() / len(test_set) * 100)
 
     return train_set, val_set, test_set
 
@@ -120,6 +123,8 @@ def train_test_split(cfg, dataset, test_dataset):
     test_set = filter_time(test_dataset, cfg.rf.test_set.start, cfg.rf.test_set.end)
 
     logger.info("Split Data: Train/Test")
+    logger.info("(TRAIN SET) Pct. Night Time: %d", get_night_time(cfg, train_set).sum() / len(train_set) * 100 )
+    logger.info("(TEST SET) Pct. Night Time: %d", get_night_time(cfg, test_set).sum() / len(test_set) * 100)
 
     return train_set, test_set
 
@@ -143,6 +148,7 @@ def merge_datasets(cfg, pv_dataset, weather_dataset):
         logger.info("Focusing on solar panel location only")
 
     df = pd.merge(pv_dataset, weather_dataset)
+    logger.info("Size Merged Dataset: %d", len(df))
     df = df.set_index("time").sort_index()
 
     return df

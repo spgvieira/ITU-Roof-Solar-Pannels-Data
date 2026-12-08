@@ -1,20 +1,15 @@
 import pandas as pd
 import numpy as np
 import logging
-
 import plotly.graph_objects as go
 import matplotlib.pyplot as plt
-from sklearn.tree import plot_tree
-
-from sklearn.metrics import mean_absolute_error 
-from sklearn.metrics import mean_squared_error
-from sklearn.metrics import r2_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from utils import remove_night_time, filter_time, save_dataset
 
 logger = logging.getLogger(__name__)
 
-def test_predictions(cfg, test_set, predicted, test_times, model):
+def test_predictions(cfg, test_set, predicted, test_times):
     """
     """
     # Remove not full periods (since this were not predicted)
@@ -26,17 +21,15 @@ def test_predictions(cfg, test_set, predicted, test_times, model):
 
     df['predicted'] = predicted
 
-    print(df['predicted'].apply(lambda x: np.shape(x)).value_counts())
-
     # Night time does not account for testing
     logger.info("REMOVE NIGHT TIME FOR TESTING")
     df = remove_night_time(cfg, df)
 
     # Change back unit
-    # if cfg.solar_power_unit == "kW":
-    #     df['solar_power'] = df['solar_power'] * 10**3
-    #     df['predicted'] = df['predicted'] * 10**3
-    #     logger.info("Changed Solar Power Unit back to kW")
+    if cfg.solar_power_unit == "kW":
+        df['solar_power'] = df['solar_power'] * 10**3
+        df['predicted'] = df['predicted'] * 10**3
+        logger.info("Changed Solar Power Unit back to kW")
     
     # Report evaluation metric
     get_evaluation_metrics(cfg.results_dir, df['solar_power'], df['predicted'])
@@ -60,6 +53,9 @@ def get_evaluation_metrics(run_dir, real_values, predicted_values):
 
     rmse = np.sqrt(mean_squared_error(real_values, predicted_values))
     f.write("Root Mean Square Error (RMSE): " + str(rmse) + "\n")
+
+    rmse_pct = rmse / 7.5 * 100
+    f.write(f"RMSE (% of mean): {rmse_pct}\n")
 
     r2score = r2_score(real_values, predicted_values)
     f.write("R²: " + str(r2score))

@@ -52,5 +52,5 @@ class RF(BaseModel):
                 rounded=True,
                 fontsize=8,
                 ax=ax)
-        fig.savefig(cfg.run_dir / "rf_tree.png", bbox_inches="tight")
+        fig.savefig(cfg.results_dir / "rf_tree.png", bbox_inches="tight")
         plt.close(fig)

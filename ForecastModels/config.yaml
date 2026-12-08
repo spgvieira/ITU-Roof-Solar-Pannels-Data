@@ -3,13 +3,13 @@ pv_csv: ../Datasets/PV/PV_DTU.csv
 nwp_csv: ../Datasets/NWP/ECMWF_forecast_DTU.csv
 reanalysis_csv:  ../Datasets/Reanalysis/ECMWF_reanalysis_DTU.csv
 # DATASETS (ZARR FORMAT)
-pv_zarr: Datasets/PV/PV_DTU.zarr
-nwp_zarr: Datasets/NWP/ECMWF_forecast_DTU.zarr
-reanalysis_zarr:  Datasets/Reanalysis/ECMWF_reanalysis_DTU.zarr
+pv_zarr: ../Datasets/PV/PV_DTU.zarr
+nwp_zarr: ../Datasets/NWP/ECMWF_forecast_DTU.zarr
+reanalysis_zarr:  ../Datasets/Reanalysis/ECMWF_reanalysis_DTU.zarr
 # LOGGING
 logs: True
 # ANALYSIS TIME
-analysis_time: {start: 2025-07-01 00:00:00, end: 2026-08-31 23:00:00}
+analysis_time: {start: 2025-06-01 00:00:00, end: 2026-09-01 00:00:00}
 # PANEL
 latitude_panel: 55.69
 longitude_panel: 12.10
@@ -37,40 +37,40 @@ historical_variables:
 power_metric: solar_power
 
 lstm:
-  train_set: {start: 2025-07-01 00:00:00, end: 2026-04-16 00:00:00}
+  train_set: {start: 2025-06-01 00:00:00, end: 2026-04-16 00:00:00}
   val_set:   {start: 2026-04-16 00:00:00, end: 2026-07-16 00:00:00}
   test_set:  {start: 2026-07-16 00:00:00, end: 2026-09-01 00:00:00}
   forecast_hyperparameters:
-    units: 64
-    dropout: 0.4
-    learning_rate: 0.001
-    epochs: 100
-    batch_size: 256
-    delta: 1.5
+    units: 256
+    dropout: 0.23
+    learning_rate: 0.0009
+    epochs: 200
+    batch_size: 32
+    delta: 0.1
     patience: 10
   reanalysis_hyperparameters:
     units: 64
-    dropout: 0.4
-    learning_rate: 0.001
-    epochs: 100
-    batch_size: 256
-    delta: 1.5
+    dropout: 0.2
+    learning_rate: 0.0003
+    epochs: 200
+    batch_size: 32
+    delta: 0.1
     patience: 10
 
 rf:
-  train_set: {start: 2025-07-01 00:00:00, end: 2026-07-01 00:00:00}
-  test_set:  {start: 2026-07-01 00:00:00, end: 2026-09-01 00:00:00}
+  train_set: {start: 2025-06-01 00:00:00, end: 2026-06-01 00:00:00}
+  test_set:  {start: 2026-06-01 00:00:00, end: 2026-09-01 00:00:00}
   forecast_hyperparameters:
-    n_estimators: 100
-    max_depth: 20
-    max_features: sqrt
-    min_samples_leaf: 2
-    max_samples: 0.8
+    n_estimators: 150
+    max_depth: 26
+    max_features: 0.87
+    min_samples_leaf: 1
+    max_samples: 0.58
     random_state: 42
   reanalysis_hyperparameters:
     n_estimators: 100
-    max_depth: 20
-    max_features: sqrt
-    min_samples_leaf: 2
-    max_samples: 0.8
+    max_depth: 19
+    max_features: 0.42
+    min_samples_leaf: 1
+    max_samples: 0.85
     random_state: 42

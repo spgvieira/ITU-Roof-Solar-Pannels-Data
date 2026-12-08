@@ -21,7 +21,7 @@ def filter_time(df, start_date, end_date):
         end = df.index < end_date
     df = df.loc[start & end]
 
-    logger.info("Filtered Time Interval from %s to %s", start_date, end_date)
+    logger.debug("Filtered Time Interval from %s to %s", start_date, end_date)
 
     return df
 
@@ -34,7 +34,7 @@ def full_period(df, start, end, period):
     df_start =  df.index.searchsorted(start)
     df_end = df.index.searchsorted(end)
     if (df_end - df_start) != period:
-        logger.info("Expected Period => %d, Found => %d", period, df_end - df_start)
+        logger.debug("Expected Period => %d, Found => %d", period, df_end - df_start)
         return None, None, False
     
     return df_start, df_end, True
@@ -63,7 +63,7 @@ def get_available_data(cfg, history_set, forecast_set, y_set):
         history_end_time = history_start_time + cfg.history_period * step
         history_start, history_end, is_full_period = full_period(history_set, history_start_time, history_end_time, cfg.history_period)
         if not is_full_period:
-            logger.info("(%s - %s) Not Full History Interval", history_start_time, history_end_time)
+            logger.debug("(%s - %s) Not Full History Interval", history_start_time, history_end_time)
             continue
 
         # Find forecast datapoints
@@ -71,13 +71,13 @@ def get_available_data(cfg, history_set, forecast_set, y_set):
         forecast_end_time = forecast_start_time + cfg.forecast_horizon * step
         forecast_start, forecast_end, is_full_period = full_period(forecast_set, forecast_start_time, forecast_end_time, cfg.forecast_horizon)
         if not is_full_period:
-            logger.info("(%s - %s) Not Full Forecast Interval", forecast_start_time, forecast_end_time)
+            logger.debug("(%s - %s) Not Full Forecast Interval", forecast_start_time, forecast_end_time)
             continue
 
         # Find output datapoints
         y_start, y_end, is_full_period = full_period(y_set, forecast_start_time, forecast_end_time, cfg.forecast_horizon)
         if not is_full_period:
-            logger.info("(%s - %s) Not Full Output Interval", forecast_start_time, forecast_end_time)
+            logger.debug("(%s - %s) Not Full Output Interval", forecast_start_time, forecast_end_time)
             continue
 
         # Add complete historical/forecast/output combinations to a list
@@ -102,20 +102,29 @@ def predict(model, X_test, scaler_y=None):
         predicted = scaler_y.inverse_transform(predicted_scaled.reshape(-1, 1))
     predicted = np.clip(predicted, 0, None)
 
-    logger.info("Generated Predictions")
+    logger.info("Generated %d Predictions", len(predicted))
     return predicted.ravel() 
 
 
-def remove_night_time(cfg, df):
+def get_night_time(cfg, df):
     """
-    Removes night time values
-    """
+    Get night hours in the dataset
+    """ 
     if 'time' in df:
         solpos = solarposition.get_solarposition(pd.DatetimeIndex(df['time']), cfg.latitude_panel, cfg.longitude_panel)
     else: 
         solpos = solarposition.get_solarposition(pd.DatetimeIndex(df.index), cfg.latitude_panel, cfg.longitude_panel)
 
     is_night = (solpos["apparent_elevation"] <= 0).to_numpy()
+
+    return is_night
+
+
+def remove_night_time(cfg, df):
+    """
+    Removes night time values
+    """
+    is_night = get_night_time(cfg, df)
     df.loc[is_night, 'solar_power'] = np.nan
 
     df_before = len(df)

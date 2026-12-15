@@ -1,11 +1,11 @@
 # DATASETS (CSV FORMAT)
 pv_csv: ../Datasets/PV/PV_DTU.csv
 nwp_csv: ../Datasets/NWP/ECMWF_forecast_DTU.csv
-reanalysis_csv:  ../Datasets/Reanalysis/ECMWF_reanalysis_DTU.csv
+reanalysis_csv:  ../Datasets/Reanalysis/ERA5_reanalysis_DTU.csv
 # DATASETS (ZARR FORMAT)
 pv_zarr: ../Datasets/PV/PV_DTU.zarr
 nwp_zarr: ../Datasets/NWP/ECMWF_forecast_DTU.zarr
-reanalysis_zarr:  ../Datasets/Reanalysis/ECMWF_reanalysis_DTU.zarr
+reanalysis_zarr:  ../Datasets/Reanalysis/ERA5_reanalysis_DTU.zarr
 # LOGGING
 logs: True
 # ANALYSIS TIME
@@ -19,7 +19,7 @@ capacity_MW: 0.0075
 latitude_grid: [55.67, 55.68, 55.69, 55.70, 55.71] 
 longitude_grid: [12.08, 12.09, 12.10, 12.11, 12.12] 
 # FORECAST INPUT
-weather_model: ecmwf_ifs 
+weather_model: era5
 forecast_interval: 1h
 forecast_horizon: 24
 weather_variables:
@@ -30,6 +30,7 @@ weather_variables:
   - cloud_cover_mid
   - cloud_cover_high
   - cloud_cover
+include_hour: False
 # MEASURED INPUT
 history_period: 24
 historical_variables:

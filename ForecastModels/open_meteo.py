@@ -3,11 +3,14 @@ import os
 from time import sleep
 import numpy as np
 import pandas as pd
+import logging
 
 # OPEN METEO IMPORTS
 import openmeteo_requests
 import requests_cache
 from retry_requests import retry
+
+logger = logging.getLogger(__name__)
 
 # Setup the Open-Meteo API client with cache and retry on error
 cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
@@ -44,6 +47,8 @@ def fetch_forecast_data(cfg, run, grid):
     }
 
     responses = openmeteo.weather_api(FORECAST_URL, params=params)
+
+    logger.info("OpenMeteo Response: %s", response.code)
 
     frames = []
     for (lat, lon), response in zip(grid, responses):
@@ -82,9 +87,8 @@ def fetch_reanalysis_data(cfg, start_date, grid):
         "hourly": cfg.weather_variables,
         "models": cfg.weather_model,
     }
-
     responses = openmeteo.weather_api(REANALYSIS_URL, params=params)
-
+    
     frames = []
     for (lat, lon), response in zip(grid, responses):
         hourly = response.Hourly()
@@ -149,6 +153,7 @@ def collect_data(cfg, forecast=False):
         skipped += len(cfg.grid) - len(missing)
 
         if missing:
+            logger.info("Fetching %s", date)
             # pass the date (not the loop index) and only request missing points
             if forecast:
                 r = fetch_forecast_data(cfg, date, missing)

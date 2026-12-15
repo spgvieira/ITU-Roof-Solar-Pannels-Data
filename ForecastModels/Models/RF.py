@@ -45,12 +45,25 @@ class RF(BaseModel):
         names = hist + fut
 
         fig, ax = plt.subplots(figsize=(20, 10), dpi=150)
-        plot_tree(self.model.estimators_[tree_idx],
-                feature_names=names,
-                max_depth=max_depth,
-                filled=True,
-                rounded=True,
-                fontsize=8,
-                ax=ax)
+        artists = plot_tree(self.model.estimators_[tree_idx],
+                            feature_names=names,
+                            max_depth=max_depth,
+                            filled=True,
+                            rounded=True,
+                            impurity=False,   # drops the squared_error line
+                            precision=2,
+                            fontsize=8,
+                            ax=ax)
+
+        for artist in artists:
+            text = artist.get_text()
+            lines = text.split("\n")
+            kept = []
+            for line in lines:
+                if line.startswith("value"):
+                    break
+                kept.append(line)
+            artist.set_text("\n".join(kept))
+
         fig.savefig(cfg.results_dir / "rf_tree.png", bbox_inches="tight")
         plt.close(fig)

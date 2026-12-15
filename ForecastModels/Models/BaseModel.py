@@ -23,6 +23,7 @@ class BaseModel(ABC):
         self.model = None
         self.scaler_forecast = None
         self.scaler_history = None
+        self.scaler_y = None
         self.X_train = None
         self.X_val = None
         self.X_test = None
@@ -56,7 +57,7 @@ class BaseModel(ABC):
         logger.info("Scaled Future Input")
     
         # TO SCALE OR NOT TO SCALE Y
-        scaled_y =  pd.DataFrame(self.scaler_history.transform(df[[cfg.power_metric]]),
+        scaled_y =  pd.DataFrame(self.scaler_y.transform(df[[cfg.power_metric]]),
                                     index=df.index, columns=[cfg.power_metric])
         logger.info("Scaled Output")
 
@@ -84,6 +85,7 @@ class BaseModel(ABC):
         if self.requires_scaling:
             self.scaler_forecast = StandardScaler().fit(train_set[cfg.forecast_columns])
             self.scaler_history = StandardScaler().fit(train_set[cfg.historical_variables])
+            self.scaler_y = StandardScaler().fit(train_set[[cfg.power_metric]])
 
             logger.info("TRAIN DATA")
             X_train_history, X_train_forecast, y_train = self.scale_data(cfg, train_set)
@@ -139,8 +141,8 @@ class BaseModel(ABC):
         Flatten predictions (one per timestamp rather than an array of forecast_period size)
         """
         predicted = self.model.predict(X_test)
-        if self.scaler_history is not None:
-            predicted = self.scaler_history.inverse_transform(predicted.reshape(-1, 1))
+        if self.scaler_y is not None:
+            predicted = self.scaler_y.inverse_transform(predicted.reshape(-1, 1))
         predicted = np.clip(predicted, 0, None)
 
         logger.info("Generated Predictions")

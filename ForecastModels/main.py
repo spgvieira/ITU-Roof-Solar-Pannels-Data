@@ -18,6 +18,11 @@ args = parser.parse_args()
 cfg = setup_experiment(args.config)
 logger = logging.getLogger(__name__)
 
+# Fetch NWP Data
+# collect_data(cfg, True) 
+# Fetch Reanalysis Data
+# collect_data(cfg, False) 
+
 # Load Data
 pv, nwp, reanalysis = load_datasets(cfg)
 

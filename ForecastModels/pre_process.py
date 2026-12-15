@@ -145,10 +145,17 @@ def merge_datasets(cfg, pv_dataset, weather_dataset):
         longitude = weather_dataset['longitude'] == cfg.longitude_panel
         weather_dataset = weather_dataset.loc[latitude & longitude]
         weather_dataset = weather_dataset.drop(columns = ['latitude', 'longitude'])
+        cfg.forecast_columns = cfg.weather_variables
         logger.info("Focusing on solar panel location only")
 
     df = pd.merge(pv_dataset, weather_dataset)
     logger.info("Size Merged Dataset: %d", len(df))
+
+    if cfg.include_hour:
+        df["hour_day"] = df["time"].dt.hour
+        cfg.forecast_columns = cfg.forecast_columns.append(pd.Index(["hour_day"]))
+        logger.info("Adding a Column to Represent Hour of the Day")
+        
     df = df.set_index("time").sort_index()
 
     return df

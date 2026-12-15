@@ -26,8 +26,14 @@ class RF(BaseModel):
 
 
     def prep_input(self, cfg, X_history, X_forecast, Y):
-        X = np.concatenate([X_history, X_forecast], axis=2)
-        X = X.reshape(X.shape[0], -1) 
+        X_history = np.asarray(X_history)    
+        X_forecast = np.asarray(X_forecast)  
+        Y = np.asarray(Y)
+
+        n = X_history.shape[0]
+        X_history = X_history.reshape(n, -1)
+        X_forecast = X_forecast.reshape(n, -1)
+        X = np.concatenate([X_history, X_forecast], axis=1)
 
         return X, Y
 
